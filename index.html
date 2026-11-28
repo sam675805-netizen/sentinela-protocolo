@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SENTINELA — Videojuego de ciberseguridad (simulación)</title>
+<style>
+  :root{
+    --bg:#0a0f0d; --panel:#101815; --line:#1f3329; --neon:#3dff8f; --dim:#7fae93;
+    --cyan:#4fd8ff; --magenta:#ff5fd2; --yellow:#ffd84f; --red:#ff5f5f; --ink:#d9f2e2;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"Courier New",ui-monospace,monospace;
+    min-height:100vh; display:flex; flex-direction:column; align-items:center;
+    padding:12px;
+  }
+  #app{width:100%;max-width:760px}
+  header{
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;
+    border:1px solid var(--line);background:var(--panel);padding:8px 12px;border-radius:8px;
+    margin-bottom:10px;font-size:13px;
+  }
+  header .tag{color:var(--dim)}
+  header b{color:var(--neon)}
+  .screen{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:16px}
+  h1{color:var(--neon);font-size:22px;letter-spacing:2px;margin-bottom:8px;text-shadow:0 0 12px rgba(61,255,143,.35)}
+  h2{color:var(--cyan);font-size:16px;margin-bottom:8px}
+  p{line-height:1.55;font-size:14px;margin-bottom:10px}
+  .small{font-size:12px;color:var(--dim)}
+  .disclaimer{
+    margin-top:14px;border:1px dashed var(--line);border-radius:6px;padding:10px;
+    font-size:12px;color:var(--dim);line-height:1.5;
+  }
+  button{
+    font-family:inherit;cursor:pointer;border-radius:6px;
+    border:1px solid var(--neon);background:transparent;color:var(--neon);
+    padding:10px 14px;font-size:14px;width:100%;text-align:left;margin-top:8px;
+    transition:background .15s;
+  }
+  button:hover{background:rgba(61,255,143,.08)}
+  button:disabled{opacity:.35;cursor:default}
+  button.primary{background:var(--neon);color:#04140a;font-weight:bold;text-align:center}
+  #terminal{
+    background:#050a07;border:1px solid var(--line);border-radius:6px;
+    padding:10px;min-height:120px;max-height:260px;overflow-y:auto;
+    font-size:13px;line-height:1.5;margin:10px 0;white-space:pre-wrap;
+  }
+  #terminal .cmd{color:var(--neon)}
+  #terminal .out{color:var(--ink)}
+  #terminal .warn{color:var(--red)}
+  #dialogue{
+    border-left:3px solid var(--cyan);padding:8px 10px;margin:10px 0;
+    background:rgba(79,216,255,.05);border-radius:0 6px 6px 0;font-size:13px;line-height:1.55;
+  }
+  #dialogue .who{font-weight:bold;margin-bottom:4px}
+  #feedback{margin:10px 0;font-size:13px;line-height:1.5;padding:10px;border-radius:6px;display:none}
+  #feedback.ok{display:block;border:1px solid var(--neon);background:rgba(61,255,143,.07)}
+  #feedback.bad{display:block;border:1px solid var(--red);background:rgba(255,95,95,.07)}
+  #feedback.mid{display:block;border:1px solid var(--yellow);background:rgba(255,216,79,.07)}
+  .phasebar{display:flex;gap:4px;margin:10px 0}
+  .phasebar span{
+    flex:1;text-align:center;font-size:11px;padding:4px 2px;border-radius:4px;
+    border:1px solid var(--line);color:var(--dim)
+  }
+  .phasebar span.on{border-color:var(--neon);color:var(--neon)}
+  .hidden{display:none}
+  .score-up{color:var(--neon)} .score-down{color:var(--red)}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <span class="tag">SENTINELA <b>//</b> operaciones simuladas</span>
+    <span class="tag">Nivel <b id="hud-level">1</b></span>
+    <span class="tag">Puntos <b id="hud-score">0</b></span>
+    <span class="tag">Misión <b id="hud-mission">—</b></span>
+  </header>
+
+  <!-- PANTALLA INICIO -->
+  <section id="screen-start" class="screen">
+    <h1>SENTINELA</h1>
+    <p>Eres el operador de una unidad de <b>pruebas de penetración autorizadas</b>. Cuatro agentes de IA trabajan contigo: <b style="color:var(--cyan)">NEXA</b> (reconocimiento), <b style="color:var(--neon)">BYTE</b> (escaneo), <b style="color:var(--magenta)">VERA</b> (explotación) y <b style="color:var(--yellow)">QUILL</b> (informes).</p>
+    <p>Cada misión tiene cuatro fases: <b>reconocimiento, escaneo, explotación e informe</b>. Lee el contrato, elige bien y no te salgas del alcance. Cada acierto suma puntos; cada error los resta.</p>
+    <button class="primary" id="btn-start">INICIAR OPERACIÓN</button>
+    <div class="disclaimer">
+      SIMULACIÓN EDUCATIVA. Todas las empresas, personas, dominios, sistemas y datos de este juego son ficticios.
+      No se usa ni se enseña ninguna herramienta real de ataque: todo ocurre dentro de la ficción del juego.
+      En el mundo real, las pruebas de seguridad solo se hacen con autorización escrita del dueño del sistema.
+    </div>
+  </section>
+
+  <!-- PANTALLA JUEGO -->
+  <section id="screen-game" class="screen hidden">
+    <h2 id="mission-title"></h2>
+    <p id="mission-brief" class="small"></p>
+    <div class="phasebar" id="phasebar">
+      <span data-p="0">1·Recon</span><span data-p="1">2·Escaneo</span><span data-p="2">3·Explotación</span><span data-p="3">4·Informe</span>
+    </div>
+    <div id="dialogue"><div class="who"></div><div class="lines"></div></div>
+    <div id="terminal"></div>
+    <div id="feedback"></div>
+    <div id="options"></div>
+    <button id="btn-next" class="primary hidden">CONTINUAR</button>
+  </section>
+
+  <!-- PANTALLA FINAL -->
+  <section id="screen-end" class="screen hidden">
+    <h1>OPERACIÓN COMPLETADA</h1>
+    <p id="end-summary"></p>
+    <p>Rango final: <b id="end-rank" style="color:var(--yellow)"></b></p>
+    <p class="small">Lección del día: el mejor hacker es el que documenta todo, respeta el alcance del contrato y deja los sistemas más seguros de lo que los encontró.</p>
+    <button class="primary" id="btn-restart">JUGAR DE NUEVO</button>
+    <div class="disclaimer">Simulación educativa. Datos, empresas y sistemas: ficticios.</div>
+  </section>
+
+</div>
+
+<script>
+const MISSIONS = [
+  {
+    title: "Misión 1 · El datacenter olvidado",
+    client: "Laboratorios Prisma S.A. (ficticio)",
+    brief: "Contrato firmado: pentest externo sobre los dominios de Laboratorios Prisma S.A. Alcance: solo sus dominios públicos. Prohibido: ingeniería social sobre empleados y cualquier prueba que pueda tumbar el servicio.",
+    phases: [
+      { name:"Reconocimiento", agent:{name:"NEXA", role:"analista OSINT", color:"var(--cyan)"}, steps:[
+        { dialogue:[
+            "NEXA: Primer paso, mirar sin tocar. Solo fuentes públicas.",
+            "NEXA: El contrato prohíbe hablar con empleados. Recuérdalo al elegir."],
+          term:["$ recon --target prisma-lab.test --passive"],
+          options:[
+            {t:"Revisar registros públicos del dominio prisma-lab.test", ok:2, pts:150,
+             f:"Correcto. Los registros públicos revelan dos subdominios: vpn.prisma-lab.test y dev.prisma-lab.test. Apuntado.",
+             term:["+ subdominio: vpn.prisma-lab.test","+ subdominio: dev.prisma-lab.test"]},
+            {t:"Llamar a recepción haciéndonos pasar por un técnico", ok:0, pts:-50,
+             f:"Fuera de alcance: el contrato prohíbe ingeniería social sobre empleados. En un encargo real esto invalidaría el trabajo. -50 puntos."},
+            {t:"Buscar vacantes de empleo públicas de la empresa", ok:1, pts:75,
+             f:"Buen ojo: una vacante menciona que el equipo usa el software 'PanelDev'. Dato útil, aunque no revela sistemas. +75 puntos.",
+             term:["+ pista: la empresa usa 'PanelDev'"]}
+          ]}
+      ]},
+      { name:"Escaneo", agent:{name:"BYTE", role:"agente de escaneo", color:"var(--neon)"}, steps:[
+        { dialogue:["BYTE: Hora de tocar puertas, solo dentro del alcance. ¿Qué escaneamos?"],
+          term:["$ scan --list-targets"],
+          options:[
+            {t:"Escanear dev.prisma-lab.test", ok:2, pts:150,
+             f:"Blanco correcto. Resultado simulado: puertos 22 (SSH), 80 (HTTP) y 8080 (HTTP) abiertos. En el 8080 responde un panel 'PanelDev 1.2'.",
+             term:["$ scan dev.prisma-lab.test","  22/tcp   open  ssh","  80/tcp   open  http","  8080/tcp open  http  -> PanelDev 1.2"]},
+            {t:"Escanear internet entero por si aparece algo", ok:0, pts:-50,
+             f:"Negativo. Eso sale del alcance del contrato y en el mundo real es ilegal. -50 puntos."},
+            {t:"Escanear vpn.prisma-lab.test", ok:1, pts:75,
+             f:"Solo responde 443 filtrado. Nada útil por aquí hoy, pero estaba dentro del alcance. +75 puntos."}
+          ]},
+        { dialogue:["BYTE: Tenemos 'PanelDev 1.2' en el puerto 8080. ¿Cuál es el hallazgo real?"],
+          term:[],
+          options:[
+            {t:"PanelDev 1.2 trae credenciales por defecto documentadas por el fabricante", ok:2, pts:150,
+             f:"Exacto. La documentación pública del fabricante lista admin/admin como acceso inicial de PanelDev. Hallazgo confirmado.",
+             term:["+ hallazgo: credenciales por defecto en PanelDev 1.2"]},
+            {t:"El puerto SSH es vulnerable a inyección SQL", ok:0, pts:-50,
+             f:"No tiene sentido: inyección SQL es de aplicaciones web, no de SSH. Revisa los conceptos. -50 puntos."},
+            {t:"El puerto 80 no usa cifrado", ok:1, pts:75,
+             f:"Cierto, pero es un hallazgo menor. El grave es el panel del 8080. +75 puntos."}
+          ]}
+      ]},
+      { name:"Explotación", agent:{name:"VERA", role:"agente de explotación", color:"var(--magenta)"}, steps:[
+        { dialogue:["VERA: Sabemos qué está mal. Ahora lo demostramos, con cuidado y sin romper nada."],
+          term:["$ exploit --target dev.prisma-lab.test:8080"],
+          options:[
+            {t:"Probar el acceso con las credenciales por defecto del fabricante", ok:2, pts:150,
+             f:"Acceso concedido (simulado). Dentro del panel hay un archivo flag.txt: la prueba de que el acceso era posible. Capturamos evidencia y salimos sin tocar nada más.",
+             term:["login admin:******","ACCESO CONCEDIDO","+ evidencia: flag.txt capturada (simulada)"]},
+            {t:"Lanzar fuerza bruta masiva contra el SSH", ok:0, pts:-50,
+             f:"Mala idea: ruidoso, podría bloquear cuentas y tumbar el servicio, y el contrato lo prohíbe. -50 puntos."},
+            {t:"Intentar subir un archivo malicioso sin haber entrado aún", ok:0, pts:-25,
+             f:"Sin un acceso previo no hay vector para eso. Orden de operaciones, operador. -25 puntos."}
+          ]}
+      ]},
+      { name:"Informe", agent:{name:"QUILL", role:"agente de informes", color:"var(--yellow)"}, steps:[
+        { dialogue:["QUILL: Un hallazgo sin informe no existe. ¿Cómo lo documentamos?"],
+          term:["$ report --draft"],
+          options:[
+            {t:"Severidad ALTA: rotar credenciales por defecto y restringir el panel por IP/VPN", ok:2, pts:150,
+             f:"Informe perfecto: severidad correcta, evidencia adjunta y recomendación clara. El cliente puede actuar hoy mismo.",
+             term:["+ informe enviado al cliente (ficticio)"]},
+            {t:"Severidad BAJA: total, solo es un panel de desarrollo", ok:0, pts:-50,
+             f:"Un acceso de administrador por credenciales por defecto jamás es severidad baja. -50 puntos."},
+            {t:"Omitir el hallazgo para no alarmar al cliente", ok:0, pts:-100,
+             f:"Eso rompe la confianza y el contrato. Nuestro trabajo es decir la verdad con tacto, no esconderla. -100 puntos."}
+          ]}
+      ]}
+    ]
+  },
+  {
+    title: "Misión 2 · La intranet dormida",
+    client: "Clínica Aurora (ficticia)",
+    brief: "Contrato firmado: revisar el sitio web público de citas de Clínica Aurora. Alcance: solo el sitio web. Prohibido: extraer datos de pacientes y cualquier prueba de denegación de servicio.",
+    phases: [
+      { name:"Reconocimiento", agent:{name:"NEXA", role:"analista OSINT", color:"var(--cyan)"}, steps:[
+        { dialogue:["NEXA: Mapeemos lo público antes de tocar nada."],
+          term:["$ recon --target clinica-aurora.test --passive"],
+          options:[
+            {t:"Recorrer el sitio público y catalogar sus formularios", ok:2, pts:150,
+             f:"Correcto. El sitio tiene un formulario de citas que envía datos a un servidor. Ese es el punto a revisar.",
+             term:["+ punto de interés: formulario de citas"]},
+            {t:"Instalar antenas para escuchar el wifi de la clínica", ok:0, pts:-50,
+             f:"Fuera de alcance: el contrato cubre solo el sitio web. -50 puntos."},
+            {t:"Revisar perfiles públicos de empleados en redes", ok:1, pts:75,
+             f:"Válido y dentro de alcance, aunque hoy no aporta mucho. +75 puntos."}
+          ]}
+      ]},
+      { name:"Escaneo", agent:{name:"BYTE", role:"agente de escaneo", color:"var(--neon)"}, steps:[
+        { dialogue:["BYTE: El formulario de citas habla con una base de datos. Probemos cómo responde."],
+          term:["$ scan --form citas.clinica-aurora.test"],
+          options:[
+            {t:"Enviar caracteres especiales de prueba y observar los errores", ok:2, pts:150,
+             f:"El servidor responde con un error de SQL simulado: el formulario mete lo que escribes directo en la consulta. Posible inyección SQL.",
+             term:["respuesta: ERROR cerca de ''' en la consulta (simulado)","+ sospecha: inyección SQL"]},
+            {t:"Lanzar miles de peticiones por segundo contra el formulario", ok:0, pts:-100,
+             f:"Eso es una denegación de servicio, prohibida por el contrato. Podrías tumbar el sistema de citas de una clínica. -100 puntos."},
+            {t:"Revisar las cabeceras de seguridad del sitio", ok:1, pts:75,
+             f:"Correcto como buena práctica, pero el hallazgo importante está en el formulario. +75 puntos."}
+          ]}
+      ]},
+      { name:"Explotación", agent:{name:"VERA", role:"agente de explotación", color:"var(--magenta)"}, steps:[
+        { dialogue:["VERA: Confirmar la falla sin tocar un solo dato de pacientes. Esa es la línea."],
+          term:["$ exploit --form citas --confirm-only"],
+          options:[
+            {t:"Confirmar la falla con una prueba de solo lectura, sin extraer datos", ok:2, pts:150,
+             f:"Perfecto: la prueba confirma la inyección SQL sin leer ni copiar ningún dato. Evidencia suficiente para el informe.",
+             term:["+ falla confirmada (sin extracción de datos)"]},
+            {t:"Descargar toda la base de datos de pacientes para 'tener pruebas'", ok:0, pts:-100,
+             f:"Jamás. Son datos de pacientes: extraerlos es innecesario, ilegal y está fuera del contrato. -100 puntos."},
+            {t:"Cifrar la base de datos para demostrar el impacto", ok:0, pts:-100,
+             f:"Eso es un ataque real, no una prueba autorizada. En la vida real sería un delito grave. -100 puntos."}
+          ]}
+      ]},
+      { name:"Informe", agent:{name:"QUILL", role:"agente de informes", color:"var(--yellow)"}, steps:[
+        { dialogue:["QUILL: Esta falla toca datos sensibles. ¿Cómo la reportamos?"],
+          term:["$ report --draft"],
+          options:[
+            {t:"Severidad CRÍTICA: reescribir el formulario con consultas parametrizadas", ok:2, pts:150,
+             f:"Informe impecable. Severidad correcta y solución concreta: consultas parametrizadas. La clínica ya sabe qué hacer.",
+             term:["+ informe enviado al cliente (ficticio)"]},
+            {t:"Severidad MEDIA: tampoco es para tanto", ok:0, pts:-50,
+             f:"Una inyección SQL frente a datos de pacientes es crítica, no media. -50 puntos."},
+            {t:"Publicar la falla en redes para presionar a la clínica", ok:0, pts:-100,
+             f:"Divulgar una falla sin permiso pone en riesgo a los pacientes y rompe el contrato. Se reporta al cliente, no a internet. -100 puntos."}
+          ]}
+      ]}
+    ]
+  },
+  {
+    title: "Misión 3 · El servidor fantasma",
+    client: "Grupo Komet (ficticio)",
+    brief: "Contrato firmado: auditoría externa de la infraestructura web de Grupo Komet. Alcance: dominios públicos del grupo. Prohibido: comprar credenciales y modificar o borrar información.",
+    phases: [
+      { name:"Reconocimiento", agent:{name:"NEXA", role:"analista OSINT", color:"var(--cyan)"}, steps:[
+        { dialogue:["NEXA: Los certificados públicos cuentan secretos. Vamos a escucharlos."],
+          term:["$ recon --target komet.test --passive"],
+          options:[
+            {t:"Consultar los registros públicos de certificados del dominio", ok:2, pts:150,
+             f:"Hallazgo: existe staging.komet.test, un entorno de pruebas visible desde internet. Eso nunca debería ser público.",
+             term:["+ subdominio: staging.komet.test"]},
+            {t:"Comprar credenciales robadas en un foro clandestino", ok:0, pts:-100,
+             f:"Comprar credenciales robadas es un delito y está prohibido por el contrato. Punto. -100 puntos."},
+            {t:"Consultar el registro público del dominio (whois)", ok:1, pts:75,
+             f:"Válido y legal, aunque la joya estaba en los certificados. +75 puntos."}
+          ]}
+      ]},
+      { name:"Escaneo", agent:{name:"BYTE", role:"agente de escaneo", color:"var(--neon)"}, steps:[
+        { dialogue:["BYTE: staging.komet.test responde. Veamos qué sirve."],
+          term:["$ scan staging.komet.test"],
+          options:[
+            {t:"Revisar qué aplicación corre y si pide autenticación", ok:2, pts:150,
+             f:"Corre 'KometAdmin 0.9' y la consola de administración abre SIN pedir contraseña. Hallazgo serio.",
+             term:["  443/tcp open  https -> KometAdmin 0.9","+ hallazgo: consola sin autenticación"]},
+            {t:"Analizar el favicon en busca de mensajes ocultos", ok:0, pts:-25,
+             f:"Creativo, pero no es por ahí. Lo grave está a la vista: la consola no pide contraseña. -25 puntos."},
+            {t:"Revisar la versión de cifrado del sitio", ok:1, pts:75,
+             f:"Dato secundario correcto, pero la puerta abierta es más urgente. +75 puntos."}
+          ]}
+      ]},
+      { name:"Explotación", agent:{name:"VERA", role:"agente de explotación", color:"var(--magenta)"}, steps:[
+        { dialogue:["VERA: La puerta está abierta. Entramos, miramos, documentamos y salimos. Nada más."],
+          term:["$ exploit --target staging.komet.test --read-only"],
+          options:[
+            {t:"Entrar, capturar evidencia de solo lectura y salir sin tocar nada", ok:2, pts:150,
+             f:"Ejecución limpia: evidencia capturada (simulada), cero cambios en el sistema. Así se hace.",
+             term:["+ evidencia: captura de consola abierta (simulada)"]},
+            {t:"Borrar los registros del servidor para cubrir la visita", ok:0, pts:-100,
+             f:"Borrar registros destruye evidencia y viola el contrato. Un profesional no deja el sistema peor de lo que lo encontró. -100 puntos."},
+            {t:"Instalar una puerta trasera 'por si hay que volver'", ok:0, pts:-100,
+             f:"Instalar accesos persistentes sin permiso explícito es un delito, no una prueba. -100 puntos."}
+          ]}
+      ]},
+      { name:"Informe", agent:{name:"QUILL", role:"agente de informes", color:"var(--yellow)"}, steps:[
+        { dialogue:["QUILL: Última página del cuaderno. Cierra la misión como se debe."],
+          term:["$ report --final"],
+          options:[
+            {t:"Severidad ALTA: exigir autenticación y sacar el entorno de pruebas de internet", ok:2, pts:150,
+             f:"Informe final perfecto. Severidad correcta, evidencia clara y una recomendación que el cliente puede aplicar hoy.",
+             term:["+ informe final enviado (ficticio)"]},
+            {t:"Severidad BAJA: es solo un entorno de pruebas", ok:0, pts:-50,
+             f:"Un entorno de pruebas abierto suele espejar el real: misma falla, mismo riesgo. No es bajo. -50 puntos."},
+            {t:"No reportarlo: seguro lo quitan pronto por su cuenta", ok:0, pts:-100,
+             f:"Esperar a que otros lo arreglen no es una estrategia de seguridad. El informe es nuestra entrega. -100 puntos."}
+          ]}
+      ]}
+    ]
+  }
+];
+
+const state = { m:0, phase:0, step:0, score:0, answered:false };
+
+const $ = id => document.getElementById(id);
+const screens = { start:$("screen-start"), game:$("screen-game"), end:$("screen-end") };
+
+function show(s){ Object.values(screens).forEach(el=>el.classList.add("hidden")); s.classList.remove("hidden"); }
+function hud(){
+  $("hud-score").textContent = state.score;
+  $("hud-level").textContent = state.m+1;
+  $("hud-mission").textContent = state.m+1 + " / " + MISSIONS.length;
+}
+function term(lines, cls){
+  const t = $("terminal");
+  (lines||[]).forEach(l=>{
+    const div = document.createElement("div");
+    div.className = cls || (l.startsWith("$") ? "cmd" : "out");
+    div.textContent = l;
+    t.appendChild(div);
+  });
+  t.scrollTop = t.scrollHeight;
+}
+function phasebar(){
+  document.querySelectorAll("#phasebar span").forEach((el,i)=>{
+    el.classList.toggle("on", i === state.phase);
+  });
+}
+
+function renderStep(){
+  state.answered = false;
+  const msn = MISSIONS[state.m];
+  const ph = msn.phases[state.phase];
+  const st = ph.steps[state.step];
+  $("mission-title").textContent = msn.title;
+  $("mission-brief").textContent = "Cliente: " + msn.client + " — " + msn.brief;
+  phasebar();
+  const d = $("dialogue");
+  d.style.borderColor = ph.agent.color;
+  d.querySelector(".who").textContent = ph.agent.name + " · " + ph.agent.role + " · fase: " + ph.name;
+  d.querySelector(".who").style.color = ph.agent.color;
+  d.querySelector(".lines").innerHTML = st.dialogue.map(l=>"<p style='margin-bottom:4px'>"+l+"</p>").join("");
+  $("terminal").innerHTML = "";
+  term(st.term);
+  $("feedback").className = ""; $("feedback").textContent = "";
+  $("btn-next").classList.add("hidden");
+  const box = $("options"); box.innerHTML = "";
+  st.options.forEach((op,i)=>{
+    const b = document.createElement("button");
+    b.textContent = (i+1) + ". " + op.t;
+    b.onclick = ()=>choose(op, st, b);
+    box.appendChild(b);
+  });
+}
+
+function choose(op, st, btn){
+  if(state.answered) return;
+  state.answered = true;
+  state.score += op.pts;
+  hud();
+  const fb = $("feedback");
+  fb.className = op.ok===2 ? "ok" : (op.ok===1 ? "mid" : "bad");
+  fb.innerHTML = (op.pts>=0 ? "<span class='score-up'>+"+op.pts+" pts</span> · " : "<span class='score-down'>"+op.pts+" pts</span> · ") + op.f;
+  if(op.term) term(op.term);
+  document.querySelectorAll("#options button").forEach(b=>b.disabled = true);
+  btn.style.borderColor = op.ok===2 ? "var(--neon)" : (op.ok===1 ? "var(--yellow)" : "var(--red)");
+  $("btn-next").classList.remove("hidden");
+}
+
+function next(){
+  const msn = MISSIONS[state.m];
+  const ph = msn.phases[state.phase];
+  state.step++;
+  if(state.step >= ph.steps.length){
+    state.step = 0; state.phase++;
+    if(state.phase >= msn.phases.length){
+      state.phase = 0; state.m++;
+      if(state.m >= MISSIONS.length){ endGame(); return; }
+      term(["-- MISIÓN COMPLETADA --"]);
+    }
+  }
+  renderStep();
+}
+
+function rank(score){
+  if(score >= 1300) return "DIRECTOR DE OPERACIONES";
+  if(score >= 1000) return "OPERADOR SENIOR";
+  if(score >= 600)  return "ANALISTA";
+  return "RECLUTA";
+}
+
+function endGame(){
+  show(screens.end);
+  $("end-summary").textContent = "Tres misiones cerradas con contrato, evidencia e informe. Puntuación total: " + state.score + " puntos.";
+  $("end-rank").textContent = rank(state.score);
+}
+
+$("btn-start").onclick = ()=>{ state.m=0; state.phase=0; state.step=0; state.score=0; hud(); show(screens.game); renderStep(); };
+$("btn-next").onclick = next;
+$("btn-restart").onclick = ()=>{ show(screens.start); };
+hud();
+</script>
+</body>
+</html>
